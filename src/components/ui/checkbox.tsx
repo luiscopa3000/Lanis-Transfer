@@ -27,7 +27,7 @@ export const Checkbox: React.FC<CheckboxProps> = ({ checked = false, onChange, c
       {/* Custom visual checkbox */}
       <div
         onClick={handleChange}
-        className={`w-8 h-8 rounded-lg border-2 border-gray-300 flex items-center justify-center cursor-pointer
+        className={`w-5 h-5 rounded-sm border-2 border-gray-300 flex items-center justify-center cursor-pointer
           ${isChecked ? 'bg-primary' : 'bg-white'} 
           ${className}`}
       >
