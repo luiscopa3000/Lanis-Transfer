@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useConnectedDevices } from "../hooks/use-connected-device";
 import { Card, CardContent } from "@/components/ui/card";
 import { MdLaptopMac } from "react-icons/md";
@@ -8,13 +8,14 @@ import { HiServer } from "react-icons/hi";
 import { FaMobile } from "react-icons/fa";
 import { Laptop, Smartphone } from "lucide-react";
 
-interface ConnectedDevicesProps {
-  myID: string;
-}
-
-export function ConnectedDevicesComponent({ myID }: ConnectedDevicesProps) {
+export function ConnectedDevicesComponent() {
   const { devices, disconnectDevice, hasConnections, toggleSelection, selectedIds } =
     useConnectedDevices();
+  
+  useEffect(()=>{
+    console.log("devices:",devices);
+    console.log("selectedIds:",selectedIds);
+  },[devices, selectedIds]);
   if (!hasConnections) return <>Cenectando</>;
   return (
     <div>
@@ -34,7 +35,7 @@ export function ConnectedDevicesComponent({ myID }: ConnectedDevicesProps) {
           {devices.map((device) => {
             const isSelected = selectedIds.includes(device.id);
             return (
-              <div className="grid grid-cols-[auto_1fr_auto] items-center px-5 py-4 border-b space-x-5">
+              <div key={device.id} className="grid grid-cols-[auto_1fr_auto] items-center px-5 py-4 border-b space-x-5">
                 <div className="p-2 bg-blue-50 rounded-xl">
                   {device.metadata?.type === "mobile" ? (
                     <Smartphone className="h-5 w-5 text-blue-500" />

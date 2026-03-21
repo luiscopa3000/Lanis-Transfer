@@ -1,3 +1,5 @@
+//src/service/lanis-engine.ts
+
 import type { Peer, DataConnection } from "peerjs";
 
 export type EngineStatus = "offline" | "online" | "connecting" | "error";
@@ -18,18 +20,32 @@ export class LanisEngine {
     myId: "",
     connections: new Map(),
   };
+  
   private observers: ((state: EngineState) => void)[] = [];
+  private dataCallbacks: ((id: string, data: any) => void)[] = [];
+  
+  // NUEVO: Callback de alta prioridad para datos binarios (Archivos)
+  private binaryDataHandler: ((id: string, data: ArrayBuffer | any) => boolean) | null = null;
 
   public static getInstance() {
     if (!LanisEngine.instance) LanisEngine.instance = new LanisEngine();
     return LanisEngine.instance;
-  } // MÉTODO RESTAURADO: Permite a los servicios leer el estado actual
+  }
 
   public getState(): EngineState {
     return {
       ...this.state,
       connections: new Map(this.state.connections),
     };
+  }
+
+  /**
+   * ESTABLECER INTERCEPTOR BINARIO
+   * Este método permite que el módulo de transferencia "capture" los datos
+   * antes de que lleguen al SignalingService.
+   */
+  public setBinaryInterceptor(handler: (id: string, data: any) => boolean) {
+    this.binaryDataHandler = handler;
   }
 
   public subscribe(obs: (state: EngineState) => void) {
@@ -68,10 +84,16 @@ export class LanisEngine {
 
     this.peer.on("connection", (conn) => this.registerConnection(conn));
   }
-
   public connect(remoteId: string) {
     if (!this.peer || this.peer.destroyed) return;
-    const conn = this.peer.connect(remoteId);
+
+    // Cambiamos 'none' por 'binary' para evitar el error de constructor
+    // 'binary' es eficiente para los Workers y no rompe PeerJS
+    const conn = this.peer.connect(remoteId, { 
+      serialization: 'binary', 
+      reliable: true 
+    });
+
     this.registerConnection(conn);
   }
 
@@ -80,16 +102,17 @@ export class LanisEngine {
       this.state.connections.set(conn.peer, conn);
       this.notify();
     });
+    
     conn.on("close", () => {
       this.state.connections.delete(conn.peer);
       this.notify();
-    }); // Escucha de datos genérica
+    });
+
     conn.on("data", (data) => {
       this.internalDataHandler(conn.peer, data);
     });
   }
 
-  private dataCallbacks: ((id: string, data: any) => void)[] = [];
   public onData(callback: (id: string, data: any) => void) {
     this.dataCallbacks.push(callback);
     return () => {
@@ -98,6 +121,14 @@ export class LanisEngine {
   }
 
   private internalDataHandler(id: string, data: any) {
+    // 1. ¿Es un archivo o mensaje de control de transferencia?
+    // Si el interceptor devuelve 'true', significa que él se encargó
+    // y no molestamos a los demás servicios.
+    if (this.binaryDataHandler && this.binaryDataHandler(id, data)) {
+      return; 
+    }
+
+    // 2. Si no es un archivo, se lo pasamos al Signaling/Pairing (Emparejamiento)
     this.dataCallbacks.forEach((cb) => cb(id, data));
   }
 

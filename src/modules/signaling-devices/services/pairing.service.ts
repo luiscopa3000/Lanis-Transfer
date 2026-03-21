@@ -1,3 +1,5 @@
+//src/modules/signaling-devices/services/pairing.service.ts
+
 import { lanisEngine } from "@/services/lanis-engine";
 
 export interface PeerDevice {

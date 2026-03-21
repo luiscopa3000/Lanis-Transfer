@@ -1,11 +1,13 @@
-import { lanisEngine, EngineState } from '@/services/lanis-engine';
-import { getTechnicalDetails } from '../utils/device-parser.util';
+//src/modules/signaling-devices/services/signaling.service.ts
+
+import { lanisEngine, EngineState } from "@/services/lanis-engine";
+import { getTechnicalDetails } from "../utils/device-parser.util";
 
 export class SignalingService {
   private static remoteMetadata = new Map<string, any>();
   private static lastSeen = new Map<string, number>(); // Registro de actividad
   private static metadataObservers: ((data: Map<string, any>) => void)[] = [];
-  
+
   private static sentToPeers = new Set<string>();
   private static isInitialized = false;
   private static cleanupInterval: NodeJS.Timeout | null = null;
@@ -19,12 +21,15 @@ export class SignalingService {
     if (this.isInitialized) return;
     this.isInitialized = true;
 
-    // 1. Escuchar datos (Identidad + Heartbeats)
+    // Dentro de SignalingService.initialize
     lanisEngine.onData((remoteId, data) => {
-      // Registrar que el dispositivo está vivo
+      // OPTIMIZACIÓN: Si el dato es un ArrayBuffer o Blob, ignorar de inmediato.
+      // Este servicio no maneja archivos.
+      if (data instanceof ArrayBuffer || data instanceof Blob) return;
+
       this.lastSeen.set(remoteId, Date.now());
 
-      if (data?.type === 'SIGNALLING_IDENT') {
+      if (data?.type === "SIGNALLING_IDENT") {
         this.remoteMetadata.set(remoteId, data.payload);
         this.notifyMetadata();
       }
@@ -63,7 +68,7 @@ export class SignalingService {
       // A. Enviar Latido (Heartbeat) a todos los que considero abiertos
       state.connections.forEach((conn) => {
         if (conn.open) {
-          lanisEngine.send(conn.peer, { type: 'HEARTBEAT' });
+          lanisEngine.send(conn.peer, { type: "HEARTBEAT" });
         }
       });
 
@@ -73,7 +78,11 @@ export class SignalingService {
         const diff = now - lastActivity;
 
         // Si el motor dice que cerró O si pasó el tiempo de espera
-        if (diff > TIMEOUT || !state.connections.has(peerId) || !state.connections.get(peerId)?.open) {
+        if (
+          diff > TIMEOUT ||
+          !state.connections.has(peerId) ||
+          !state.connections.get(peerId)?.open
+        ) {
           this.remoteMetadata.delete(peerId);
           this.lastSeen.delete(peerId);
           this.sentToPeers.delete(peerId);
@@ -103,12 +112,12 @@ export class SignalingService {
   private static broadcastMyIdentity(targetPeerId: string) {
     const info = getTechnicalDetails();
     lanisEngine.send(targetPeerId, {
-      type: 'SIGNALLING_IDENT',
-      payload: { 
-        name: this.getMyCurrentName(), 
-        os: info.os, 
-        type: info.type 
-      }
+      type: "SIGNALLING_IDENT",
+      payload: {
+        name: this.getMyCurrentName(),
+        os: info.os,
+        type: info.type,
+      },
     });
   }
 
@@ -124,12 +133,12 @@ export class SignalingService {
     this.metadataObservers.push(callback);
     callback(new Map(this.remoteMetadata));
     return () => {
-      this.metadataObservers = this.metadataObservers.filter(o => o !== callback);
+      this.metadataObservers = this.metadataObservers.filter((o) => o !== callback);
     };
   }
 
   private static notifyMetadata() {
     const copy = new Map(this.remoteMetadata);
-    this.metadataObservers.forEach(obs => obs(copy));
+    this.metadataObservers.forEach((obs) => obs(copy));
   }
 }
