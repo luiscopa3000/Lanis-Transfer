@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { TransferService } from '@/services/transfer.service';
+import TransferService from '@/services/transfer.service';
 
 export const useTransferManager = () => {
   const [service, setService] = useState<TransferService | null>(null);
